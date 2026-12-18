@@ -5,6 +5,8 @@ import type { Progress, Run } from '../types'
 
 const BAR_WIDTH = 12
 const MIN_LABEL = 10
+// A row is there only while its command runs, so it never reads as finished.
+const MAX_PERCENT = 99
 const MIN_SPENT_MS = 2000
 // One step says little about the next ones: the rate needs at least two.
 const MIN_ADVANCES = 2
@@ -14,7 +16,7 @@ const RIGHT_ALIGNED = new Set([1, 2])
 export type Row = {
   id: string
   isBackground: boolean
-  isStalled: boolean
+  isQuiet: boolean
   /** The columns before the description, padded so that descriptions line up. */
   columns: string
   label: string
@@ -61,37 +63,43 @@ export function etaOf(progress: Progress, now: number, startedAt: number): numbe
   return left > 0 ? left : null
 }
 
-/** How long the progress has stood still, once that reaches `stallMs`; else null. */
-export function stalledFor(progress: Progress, now: number, stallMs: number): number | null {
-  const still = now - progress.changedAt
+/**
+ * How long a command that reports progress has written nothing, once that reaches
+ * `quietMs`; else null. It may be hung or busy with a long step: nothing tells which.
+ */
+export function quietFor(run: Run, now: number, quietMs: number): number | null {
+  if (run.progress === null || run.wroteAt === null || quietMs <= 0) {
+    return null
+  }
+  const quiet = now - run.wroteAt
 
-  return stallMs > 0 && still >= stallMs ? still : null
+  return quiet >= quietMs ? quiet : null
 }
 
-function hintOf(progress: Progress, now: number, startedAt: number, stallMs: number): string {
-  const stalled = stalledFor(progress, now, stallMs)
-  if (stalled !== null) {
-    return `stalled ${formatDuration(stalled)}`
+function hintOf(run: Run, progress: Progress, now: number, quietMs: number): string {
+  const quiet = quietFor(run, now, quietMs)
+  if (quiet !== null) {
+    return `no output ${formatDuration(quiet)}`
   }
-  const eta = etaOf(progress, now, startedAt)
+  const eta = etaOf(progress, now, run.startedAt ?? now)
 
   return eta === null ? '' : `~${formatDuration(eta)}`
 }
 
 /** Bar, percent, elapsed time, time left and steps; the elapsed time alone without progress. */
-function cellsOf(run: Run, now: number, stallMs: number): string[] {
-  const startedAt = run.startedAt ?? now
-  const elapsed = formatDuration(now - startedAt)
+function cellsOf(run: Run, now: number, quietMs: number): string[] {
+  const elapsed = formatDuration(now - (run.startedAt ?? now))
   if (run.progress === null) {
     return [elapsed]
   }
-  const { percent, steps } = run.progress
+  const { steps } = run.progress
+  const percent = Math.min(MAX_PERCENT, run.progress.percent)
 
   return [
     bar(percent),
     `${Math.floor(percent)}%`,
     elapsed,
-    hintOf(run.progress, now, startedAt, stallMs),
+    hintOf(run, run.progress, now, quietMs),
     steps === null ? '' : `${steps.done}/${steps.total}`,
   ]
 }
@@ -123,11 +131,11 @@ export function layout(
   runs: readonly Run[],
   now: number,
   width: number,
-  options: { stallMs: number; showAfterMs: number },
+  options: { quietMs: number; showAfterMs: number },
 ): Row[] {
-  const { stallMs, showAfterMs } = options
+  const { quietMs, showAfterMs } = options
   const shown = runs.filter(run => run.startedAt !== null && now - run.startedAt >= showAfterMs)
-  const lines = alignColumns(shown.map(run => cellsOf(run, now, stallMs)))
+  const lines = alignColumns(shown.map(run => cellsOf(run, now, quietMs)))
 
   return shown.map((run, index) => {
     const columns = lines[index] ?? ''
@@ -137,7 +145,7 @@ export function layout(
     return {
       id: run.id,
       isBackground: run.taskId !== null,
-      isStalled: run.progress !== null && stalledFor(run.progress, now, stallMs) !== null,
+      isQuiet: quietFor(run, now, quietMs) !== null,
       columns,
       label: truncate(run.label, labelWidth),
     }

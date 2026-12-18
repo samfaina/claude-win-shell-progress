@@ -302,14 +302,62 @@ describe('the band', () => {
     expect(rows[0]?.indexOf('Job')).toBe(rows[1]?.indexOf('Job'))
   })
 
-  test('marks progress that stands still', { options: { stallSeconds: 20 } }, async ($, on) => {
+  test('has a title, unless that would take the place of the rows', async ($, on) => {
+    const w = await world($, on)
+    expect(await w.texts()).not.toContain('Shell commands')
+    for (const id of ['1', '2', '3']) {
+      await w.start(id, { tool: 'Bash', isBackground: true })
+    }
+    await w.clock.advance(5000)
+    expect((await w.texts())[0]).toBe('Shell commands')
+    expect(await w.band()).toHaveLength(3)
+    expect(await w.band({ maxRows: 4 })).toEqual(['◦ 0:05  Job 1', '  +2 more'])
+    expect(await w.texts({ maxRows: 3 })).not.toContain('Shell commands')
+    expect(await w.band({ maxRows: 3 })).toHaveLength(3)
+  })
+
+  test('marks a command that has gone quiet', { options: { stallSeconds: 20 } }, async ($, on) => {
     const w = await world($, on)
     void w.start('1', { tool: 'Bash' })
     w.print('b1', '[2/8] b\n')
     await w.clock.advance(10_000)
-    expect((await w.band())[0]).not.toContain('stalled')
+    expect((await w.band())[0]).not.toContain('no output')
+    expect(await w.colors()).toEqual(['cyan'])
     await w.clock.advance(30_000)
-    expect((await w.band())[0]).toMatch(/25% {2}0:40 {2}stalled 0:3\d {2}2\/8/)
+    expect((await w.band())[0]).toMatch(/25% {2}0:40 {2}no output 0:3\d {2}2\/8/)
+    expect(await w.colors()).toEqual(['yellow'])
+    w.print('b1', 'still here\n')
+    await w.clock.advance(1000)
+    expect((await w.band())[0]).not.toContain('no output')
+    expect(await w.colors()).toEqual(['cyan'])
+  })
+
+  test('but not one that writes without a new step', { options: { stallSeconds: 20 } }, async ($, on) => {
+    const w = await world($, on)
+    void w.start('1', { tool: 'Bash' })
+    w.print('b1', '[2/8] b\n')
+    for (let i = 0; i < 6; i++) {
+      await w.clock.advance(10_000)
+      w.print('b1', `file ${i}\n`)
+    }
+    expect((await w.band())[0]).toMatch(/25% {2}1:00 {2}2\/8/)
+    expect(await w.colors()).toEqual(['cyan'])
+  })
+
+  test('nor a silent one without progress', { options: { stallSeconds: 20 } }, async ($, on) => {
+    const w = await world($, on)
+    void w.start('1', { tool: 'Bash' })
+    await w.clock.advance(60_000)
+    expect(await w.band()).toEqual(['• 1:00  Job 1'])
+    expect(await w.colors()).toEqual(['cyan'])
+  })
+
+  test('never reads as finished while the command runs', async ($, on) => {
+    const w = await world($, on)
+    void w.start('1', { tool: 'Bash' })
+    w.print('b1', '[5/5] last\n')
+    await w.clock.advance(5000)
+    expect((await w.band())[0]).toMatch(/^• █{11}░ {2}99% {2}0:05 {2}5\/5 {2}Job 1$/)
   })
 })
 

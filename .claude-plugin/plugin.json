@@ -23,8 +23,8 @@
     },
     "stallSeconds": {
       "type": "number",
-      "title": "Stalled after, s",
-      "description": "Seconds without a change before measurable progress is marked as stalled; 0 never marks it",
+      "title": "No output after, s",
+      "description": "Seconds without new output before a command that reports progress turns yellow; 0 never marks it",
       "default": 60
     }
   }

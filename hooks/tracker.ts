@@ -56,6 +56,7 @@ export class Tracker {
       startedAt: null,
       taskId: null,
       file: null,
+      wroteAt: null,
       progress: null,
     }
     this.runs.set(id, run)
@@ -87,6 +88,7 @@ export class Tracker {
     // The task's own file is certain; one worked out earlier was an inference.
     if (run.file === null || !run.file.endsWith(name)) {
       run.file = file
+      run.wroteAt = null
       run.progress = null
     }
     if (this.endedTasks.delete(taskId)) {
@@ -163,6 +165,14 @@ export class Tracker {
     if (file !== undefined && free.length === 1) {
       run.file = file.path
       this.claimed.add(file.name)
+    }
+  }
+
+  /** The output has a new size, or is read for the first time by this load. */
+  wrote(run: Run, now: number, wasReadBefore: boolean): void {
+    // A first look after a reload says nothing new about a run already followed.
+    if (wasReadBefore || run.wroteAt === null) {
+      run.wroteAt = now
     }
   }
 

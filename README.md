@@ -5,9 +5,10 @@ Claude is running: always how long each one has taken and, when its output allow
 the percent done and the estimated time left.
 
 ```text
-◦ ██████░░░░░░  50%  2:10  ~2:08         4/8  Build modules
-◦ 4:12                                        Barrier test
-• ███░░░░░░░░░  28%  1:41  stalled 1:05  2/7  Copy assets
+Shell commands
+◦ ██████░░░░░░  50%  2:10  ~2:08           4/8  Build modules
+◦ 4:12                                          Barrier test
+• ███░░░░░░░░░  28%  1:41  no output 1:05  2/7  Copy assets
 ```
 
 It covers the PowerShell and Bash tools, in the foreground and in the background
@@ -18,7 +19,7 @@ It covers the PowerShell and Bash tools, in the foreground and in the background
 | `•` / `◦` | Running in the foreground / in the background |
 | `2:10` | Time since the command started, permission prompt excluded |
 | `~2:08` | Estimated time left; absent until there is enough data to tell |
-| `stalled 1:05` | The progress has not changed for that long; the row turns yellow |
+| `no output 1:05` | A command that reports progress has written nothing for that long; the row turns from cyan to yellow |
 | `4/8` | The last step the command reported |
 
 A row appears once its command has run for 3 seconds and goes away when the command
@@ -59,7 +60,8 @@ When the output has both, the steps win.
 The time left is worked out from the rate since the first reading, and only after the
 progress has advanced at least twice. It is hidden again once it proves wrong. A step
 can be printed as it begins or as it ends; the time of the first one tells which, and
-the estimate allows for it. The percent does not: `[8/8]` reads 100% while step 8 runs.
+the estimate allows for it. The percent does not: `[4/8]` reads 50% while step 4
+runs. It stops at 99%, since the row is only there while the command runs.
 
 ## Options
 
@@ -69,7 +71,7 @@ Change them in `/config`:
 |---|---|---|
 | `guidance` | `true` | Adds a short section to the system prompt asking Claude to print `[i/n]` steps in long Bash and PowerShell commands |
 | `showAfterSeconds` | `3` | Seconds a command must run before its row appears |
-| `stallSeconds` | `60` | Seconds without a change before progress is marked as stalled; `0` never marks it |
+| `stallSeconds` | `60` | Seconds without new output before a command that reports progress turns yellow; `0` never marks it |
 
 ## Limitations
 
@@ -81,6 +83,9 @@ Change them in `/config`:
 - Many tools print no progress when their output is not a terminal, and PowerShell's
   `Write-Progress` is never captured. Those commands show only their time.
 - Only the last 64 KB of the output is read, once a second and only when it has changed.
+- `no output` does not mean hung. A command in a long silent step, or one that holds its
+  output back until the end, looks the same from outside. Commands without progress are
+  never marked, since many write nothing until they finish.
 - A step count or a percent that has nothing to do with progress can still be mistaken
   for it.
 - Commands you run yourself with `!` are not shown.
@@ -100,7 +105,7 @@ missing.
 | `hooks/tracker.ts` | The commands in flight, and which output file belongs to each |
 | `hooks/output.ts` | Finds and reads the output files; the only module that knows the path |
 | `hooks/parse.ts` | Finds progress in the output |
-| `hooks/row.ts` | The text of the rows, the time left and the stall mark |
+| `hooks/row.ts` | The text of the rows, the time left and the `no output` mark |
 
 A row closes on the command's result, on the `<task-notification>` of its task, or when
 Claude stops the task. As a safety net, the end of a turn closes the foreground commands

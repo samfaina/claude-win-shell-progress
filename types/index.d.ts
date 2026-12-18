@@ -4,7 +4,7 @@ export type Steps = { done: number; total: number }
 export type Measure = { percent: number; steps: Steps | null }
 
 export type Progress = Measure & {
-  /** When the percent last changed: the stall mark and the estimate count from it. */
+  /** When the percent last changed: the estimate counts from it. */
   changedAt: number
   /** A reading whose time is known, in steps or else in percent: the rate's start. */
   anchor: { done: number; at: number } | null
@@ -26,6 +26,8 @@ export type Run = {
   taskId: string | null
   /** The output file, once known for certain. */
   file: string | null
+  /** When its output was last seen to grow; null until it is first read. */
+  wroteAt: number | null
   progress: Progress | null
 }
 

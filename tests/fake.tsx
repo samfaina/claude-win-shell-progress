@@ -14,6 +14,8 @@ export type ShellTool = 'Bash' | 'PowerShell'
 type Answer = Record<string, unknown>
 type Call = { tool: ShellTool; isAllowed?: boolean; isBackground?: boolean; agentId?: string }
 
+type BandProps = { maxRows?: number; bodyColumns?: number }
+
 export type World = {
   clock: MockClock
   /** Every `$.fs` call, as `<event> <path>`. */
@@ -35,7 +37,11 @@ export type World = {
   /** The conversation gets a task notice through `door`. */
   notice: (body: string, door?: 'queue' | 'tool-result') => Promise<void>
   /** The band's rows as text, one per line; empty when there is none. */
-  band: (props?: { maxRows?: number; bodyColumns?: number }) => Promise<string[]>
+  band: (props?: BandProps) => Promise<string[]>
+  /** Every text of the band, its title included. */
+  texts: (props?: BandProps) => Promise<string[]>
+  /** The color of each row. */
+  colors: () => Promise<string[]>
 }
 
 export function ended(taskId: string, status: string): string {
@@ -156,6 +162,29 @@ export async function world(
     return new Promise(resolve => settlers.set(id, resolve as never)) as never
   })
 
+  const drawn = async ({ maxRows = 20, bodyColumns = 100 }: BandProps = {}) => {
+    await clock.settle()
+    const ui = await $.ui.mount({
+      plugin: 'win-shell-progress',
+      component: 'AbovePrompt',
+      surface: 'terminal',
+      props: {
+        hasSurvey: false,
+        isCollapsed: false,
+        isWorking: true,
+        maxRows,
+        bodyColumns,
+        scroll: { offset: 0, bodyRows: maxRows },
+        view: {},
+      },
+    } as never)
+    const found = await ui.findAll({ type: 'Text' })
+    await ui.unmount()
+
+    return found
+  }
+  const texts = async (props?: BandProps) => (await drawn(props)).map(one => one.text ?? '')
+
   await $.session.start({ cwd: 'L:\\x', surface: 'terminal', isInteractive: true })
   await clock.settle()
 
@@ -197,26 +226,14 @@ export async function world(
       } as never)
       await clock.settle()
     },
-    band: async ({ maxRows = 20, bodyColumns = 100 } = {}) => {
-      await clock.settle()
-      const ui = await $.ui.mount({
-        plugin: 'win-shell-progress',
-        component: 'AbovePrompt',
-        surface: 'terminal',
-        props: {
-          hasSurvey: false,
-          isCollapsed: false,
-          isWorking: true,
-          maxRows,
-          bodyColumns,
-          scroll: { offset: 0, bodyRows: maxRows },
-          view: {},
-        },
-      } as never)
-      const texts = (await ui.findAll({ type: 'Text' })).map(one => one.text ?? '')
-      await ui.unmount()
+    texts,
+    colors: async () =>
+      (await drawn()).flatMap(({ props }) =>
+        props.color === undefined ? [] : [String(props.color)],
+      ),
+    band: async props => {
       const rows: string[] = []
-      for (const text of texts) {
+      for (const text of await texts(props)) {
         if (/^[•◦]/.test(text) || text.startsWith('  +')) {
           rows.push(text)
         } else if (rows.length > 0) {

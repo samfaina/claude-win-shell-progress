@@ -11,11 +11,14 @@ import { Tracker } from './tracker'
 
 const TICK_MS = 1000
 const MAX_ROWS = 5
+// A blank line and the title, left out where they would take the rows' place.
+const HEADER_ROWS = 2
+const MIN_ROWS_WITH_HEADER = 4
 // An older board was left by a process that is gone, and its shells with it.
 const STALE_BOARD_MS = 10_000
 
 const EMPTY: Board = { now: 0, runs: [] }
-const board = atom({ plugin: 'win-shell-progress', key: 'board' } as const, EMPTY, { shape: '1' })
+const board = atom({ plugin: 'win-shell-progress', key: 'board' } as const, EMPTY, { shape: '2' })
 
 const GUIDANCE = `# Progress of shell commands
 
@@ -73,6 +76,7 @@ async function readProgress($: EngineInterface, run: Run, now: number) {
     return
   }
   seenSizes.set(run.file, tail.size)
+  tracker.wrote(run, now, seen !== undefined)
   const measure = parseProgress(tail.text)
   if (measure !== null) {
     tracker.observe(run, measure, now, seen !== undefined)
@@ -111,7 +115,7 @@ async function resume($: EngineInterface) {
 export const register: Register = (on, options) => {
   const layoutOptions = {
     showAfterMs: milliseconds(options.showAfterSeconds, 3),
-    stallMs: milliseconds(options.stallSeconds, 60),
+    quietMs: milliseconds(options.stallSeconds, 60),
   }
 
   on('session.start', ($, e, next) => {
@@ -230,14 +234,17 @@ export const register: Register = (on, options) => {
       return next(e)
     }
     const { Box, Text } = $.ui.resolve(e)
-    const room = Math.max(2, Math.min(MAX_ROWS, e.props.maxRows))
+    const { maxRows } = e.props
+    const hasHeader = maxRows >= MIN_ROWS_WITH_HEADER
+    const room = Math.max(2, Math.min(MAX_ROWS, maxRows - (hasHeader ? HEADER_ROWS : 0)))
     const shown = rows.length > room ? rows.slice(0, room - 1) : rows
 
     return (
-      <Box flexDirection="column">
+      <Box flexDirection="column" marginTop={hasHeader ? 1 : 0}>
+        {hasHeader && <Text bold>Shell commands</Text>}
         {shown.map(row => (
           <Box key={row.id}>
-            <Text color={row.isStalled ? 'yellow' : 'cyan'}>
+            <Text color={row.isQuiet ? 'yellow' : 'cyan'}>
               {`${row.isBackground ? '◦' : '•'} ${row.columns}`}
             </Text>
             <Text dimColor>{`  ${row.label}`}</Text>
