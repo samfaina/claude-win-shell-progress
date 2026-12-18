@@ -1,0 +1,12 @@
+{
+  "name": "win-shell-progress",
+  "description": "Progress rows for the shell commands Claude Code runs on Windows",
+  "owner": { "name": "samfaina" },
+  "plugins": [
+    {
+      "name": "win-shell-progress",
+      "source": "./",
+      "description": "Shows running PowerShell and Bash commands above the prompt on Windows, with elapsed time and progress"
+    }
+  ]
+}

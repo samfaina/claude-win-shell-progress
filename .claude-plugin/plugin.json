@@ -1,0 +1,31 @@
+{
+  "name": "win-shell-progress",
+  "version": "0.1.0",
+  "description": "Shows running PowerShell and Bash commands above the prompt on Windows: elapsed time always, percent and time left when the output reports progress",
+  "author": {
+    "name": "samfaina"
+  },
+  "license": "MIT",
+  "keywords": ["windows", "powershell", "bash", "progress", "background"],
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "guidance": {
+      "type": "boolean",
+      "title": "Ask Claude to print progress",
+      "description": "Adds a short system prompt section asking Claude to print [i/n] steps in long commands",
+      "default": true
+    },
+    "showAfterSeconds": {
+      "type": "number",
+      "title": "Show after, s",
+      "description": "Seconds a command must run before its row appears",
+      "default": 3
+    },
+    "stallSeconds": {
+      "type": "number",
+      "title": "Stalled after, s",
+      "description": "Seconds without a change before measurable progress is marked as stalled; 0 never marks it",
+      "default": 60
+    }
+  }
+}
