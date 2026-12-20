@@ -29,20 +29,19 @@ ends, fails or is cancelled. Up to 5 rows are shown; the rest are counted in a l
 
 Requires Claude Code on Windows. Developed and tested with version 2.1.352.
 
-To try it for one session, without installing anything:
-
 ```powershell
-claude --plugin-dir L:\dev\claude-win-shell-progress
-```
-
-To install it from this folder:
-
-```powershell
-claude plugin marketplace add L:\dev\claude-win-shell-progress
+claude plugin marketplace add samfaina/claude-win-shell-progress
 claude plugin install win-shell-progress@win-shell-progress
 ```
 
-It is read from that folder, so after editing it run `/reload-plugins`. To remove it:
+To update it:
+
+```powershell
+claude plugin marketplace update win-shell-progress
+claude plugin update win-shell-progress@win-shell-progress
+```
+
+To remove it:
 
 ```powershell
 claude plugin uninstall win-shell-progress@win-shell-progress
@@ -112,6 +111,16 @@ Claude stops the task. As a safety net, the end of a turn closes the foreground 
 of that turn, and the background ones that Claude Code no longer lists as running.
 
 ## Development
+
+To run it from a clone for one session, without installing it:
+
+```powershell
+git clone https://github.com/samfaina/claude-win-shell-progress
+cd claude-win-shell-progress
+claude --plugin-dir .
+```
+
+After editing it, run `/reload-plugins`. To check it:
 
 ```powershell
 claude plugin validate .
